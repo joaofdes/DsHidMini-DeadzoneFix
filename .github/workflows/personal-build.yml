@@ -1,6 +1,7 @@
 name: 'Personal build'
 
-# Unsigned x64 driver and ControlApp for testing in a fork. Not meant for upstream.
+# Builds the x64 driver, ControlApp and installer for this fork. Not meant for upstream.
+# The driver is signed with a one-time certificate whose private key is deleted in the same step.
 on:
   push:
     branches:
@@ -53,6 +54,29 @@ jobs:
         shell: cmd
         run: .\XInputBridge\vcpkg\bootstrap-vcpkg.bat -disableMetrics
 
+      - name: 'Resolve cache keys'
+        id: keys
+        shell: pwsh
+        run: |
+          "dmf=$(git rev-parse HEAD:DMF)-$env:ImageVersion" >> $env:GITHUB_OUTPUT
+          "vcpkg=$(git rev-parse HEAD:XInputBridge/vcpkg)-$env:ImageVersion" >> $env:GITHUB_OUTPUT
+          $archives = Join-Path $env:GITHUB_WORKSPACE 'vcpkg-archives'
+          New-Item -ItemType Directory -Force -Path $archives | Out-Null
+          "VCPKG_BINARY_SOURCES=clear;files,$($archives.Replace('\', '/')),readwrite" >> $env:GITHUB_ENV
+
+      - name: 'Cache DMF libraries'
+        id: dmf-cache
+        uses: actions/cache@v6
+        with:
+          path: DMF/Release/x64
+          key: dmf-${{ steps.keys.outputs.dmf }}
+
+      - name: 'Cache vcpkg packages'
+        uses: actions/cache@v6
+        with:
+          path: vcpkg-archives
+          key: vcpkg-${{ steps.keys.outputs.vcpkg }}-${{ hashFiles('XInputBridge/vcpkg.json') }}
+
       - name: 'Restore local .NET tools'
         run: dotnet tool restore
 
@@ -80,12 +104,116 @@ jobs:
 
       - name: 'Build'
         shell: cmd
-        run: .\build.cmd Compile PublishControlApp --target-platform x64
+        run: .\build.cmd Compile PublishControlApp --target-platform x64 ${{ steps.dmf-cache.outputs.cache-hit == 'true' && '--skip BuildDmf' || '' }}
 
-      - name: 'Upload'
+      - name: 'Sign driver with a one-time certificate'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $drivers = New-Item -ItemType Directory -Force -Path artifacts\drivers
+          New-Item -ItemType Directory -Force -Path artifacts\bin | Out-Null
+          Copy-Item bin\x64\dshidmini\dshidmini.inf, bin\x64\dshidmini\dshidmini.cat, bin\x64\dshidmini\dshidmini.dll $drivers
+          Copy-Item bin\ControlApp.exe artifacts\bin
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          if (-not $signtool) { throw 'signtool.exe not found' }
+          $cert = New-SelfSignedCertificate -Type CodeSigningCert `
+            -Subject "CN=DsHidMini Deadzone Fix V1.0 build ${{ github.run_number }} (self-signed)" `
+            -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -KeyExportPolicy NonExportable `
+            -NotAfter (Get-Date).AddYears(1) -CertStoreLocation Cert:\CurrentUser\My
+          try {
+            & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /tr http://timestamp.digicert.com /td SHA256 "$drivers\dshidmini.cat"
+            if ($LASTEXITCODE) { throw "signtool failed: $LASTEXITCODE" }
+            Export-Certificate -Cert $cert -FilePath "$drivers\deadzone-fix.cer" | Out-Null
+          }
+          finally {
+            Remove-Item "Cert:\CurrentUser\My\$($cert.Thumbprint)" -DeleteKey
+          }
+          Write-Output "Driver certificate: $($cert.Thumbprint)"
+
+      - name: 'Install WiX toolset'
+        shell: pwsh
+        run: |
+          # Same pinned version as setup.yml
+          dotnet tool install --global wix --version 4.0.6
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & "$env:USERPROFILE\.dotnet\tools\wix.exe" extension add -g WixToolset.UI.wixext/4.0.6
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: 'Build installer'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          . .\build\SetupRelease.ps1
+          Assert-DsHidMiniNoGitLfsPointers -RepositoryRoot $pwd
+          dotnet build -c Release -p:SetupVersion=3.28.0 .\setup\DsHidMini.Installer.csproj
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Push-Location setup
+          & .\bin\Release\net48\DsHidMini.Installer.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Pop-Location
+          $msi = Join-Path $pwd 'setup\DsHidMini-DeadzoneFix-v1.0-x64.msi'
+          Assert-DsHidMiniMsiBinariesVersioned -PayloadFiles (Get-DsHidMiniMsiPayloadFiles -MsiPath $msi)
+          Assert-DsHidMiniCustomActionPackage -MsiPath $msi -ManifestPath (Join-Path $pwd 'setup\obj\ca-support-assemblies.txt')
+          Assert-DsHidMiniMsiContract -MsiPath $msi
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item $msi out
+          $hash = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  DsHidMini-DeadzoneFix-v1.0-x64.msi" | Set-Content out\SHA256.txt
+          Get-Content out\SHA256.txt
+
+      - name: 'Test install and uninstall'
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msi = (Resolve-Path out\DsHidMini-DeadzoneFix-v1.0-x64.msi).Path
+          $app = "$env:ProgramFiles\Nefarius Software Solutions\DsHidMini"
+          $thumb = (Get-PfxCertificate artifacts\drivers\deadzone-fix.cer).Thumbprint
+          function Invoke-Msi($verb, $log) {
+            $p = Start-Process msiexec -ArgumentList "$verb `"$msi`" /qn /norestart /l*v $log" -Wait -PassThru
+            if ($p.ExitCode -notin 0, 3010) {
+              Select-String -Path $log -Pattern 'failed|error|exception|Return value 3' | Select-Object -Last 60 -ExpandProperty Line
+              throw "msiexec $verb exit code $($p.ExitCode)"
+            }
+          }
+          function Get-Driver { (pnputil /enum-drivers | Out-String) -match 'dshidmini\.inf' }
+          function Get-Trust { @('Root', 'TrustedPublisher' | Where-Object { Test-Path "Cert:\LocalMachine\$_\$thumb" }).Count }
+
+          Invoke-Msi '/i' 'install.log'
+          if (-not (Get-Driver)) { throw 'Driver is not installed' }
+          if ((Get-Trust) -ne 2) { throw 'Driver certificate is not trusted' }
+          if (-not (Test-Path "$app\ControlApp.exe")) { throw 'ControlApp is missing' }
+          if (Test-Path "$app\nefarius_DsHidMini_Updater.exe") { throw 'Official updater must not be included' }
+          Write-Output 'Install: OK'
+
+          Invoke-Msi '/x' 'uninstall.log'
+          if (Get-Driver) { throw 'Driver is still installed' }
+          if ((Get-Trust) -ne 0) { throw 'Driver certificate is still trusted' }
+          if (Test-Path "$app\ControlApp.exe") { throw 'ControlApp is still installed' }
+          Write-Output 'Uninstall: OK'
+
+      - name: 'Upload installer'
         uses: actions/upload-artifact@v7
         with:
-          name: dshidmini-personal-x64
+          name: installer
+          if-no-files-found: error
+          path: out/
+
+      - name: 'Upload installer logs'
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-logs
+          if-no-files-found: ignore
+          path: |
+            install.log
+            uninstall.log
+
+      - name: 'Upload driver and ControlApp'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dshidmini-unsigned-x64
           if-no-files-found: error
           path: |
             bin/x64/dshidmini/
