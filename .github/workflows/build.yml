@@ -44,6 +44,8 @@ env:
 jobs:
   version:
     name: 'Resolve version'
+    # Forks use personal-build.yml; every other job here depends on this one
+    if: github.repository == 'nefarius/DsHidMini'
     runs-on: ubuntu-latest
     permissions:
       contents: read

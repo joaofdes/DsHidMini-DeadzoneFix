@@ -1,0 +1,94 @@
+name: 'Personal build'
+
+# Unsigned x64 driver and ControlApp for testing in a fork. Not meant for upstream.
+on:
+  push:
+    branches:
+      - master
+    paths-ignore:
+      - '**/*.md'
+      - 'assets/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: personal-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_NOLOGO: 'true'
+  SCPLIB_ENABLE_TELEMETRY: 'false'
+
+jobs:
+  build:
+    if: github.repository != 'nefarius/DsHidMini'
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    steps:
+      - name: 'Checkout'
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          lfs: true
+          persist-credentials: false
+
+      - name: 'Setup .NET'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      # Newer than the 3.28.0.2524 release, so Windows prefers this driver
+      - name: 'Resolve version'
+        shell: pwsh
+        run: echo "BUILD_VERSION=3.28.0.$(3000 + ${{ github.run_number }})" >> $env:GITHUB_ENV
+
+      - name: 'Restore Windows kit NuGet packages'
+        shell: cmd
+        run: nuget restore .\packages.config -PackagesDirectory .\packages
+
+      - name: 'Bootstrap vcpkg'
+        shell: cmd
+        run: .\XInputBridge\vcpkg\bootstrap-vcpkg.bat -disableMetrics
+
+      - name: 'Restore local .NET tools'
+        run: dotnet tool restore
+
+      - name: 'Stamp version into driver and XInputBridge'
+        shell: cmd
+        run: |
+          dotnet vpatch --stamp-version "%BUILD_VERSION%" --target-file ".\driver\dshidmini.vcxproj" --vcxproj.inf-time-stamp || exit /b 1
+          dotnet vpatch --stamp-version "%BUILD_VERSION%" --target-file ".\driver\dshidmini.rc" --resource.file-version --resource.product-version || exit /b 1
+          dotnet vpatch --stamp-version "%BUILD_VERSION%" --target-file ".\XInputBridge\XInputBridge.rc" --resource.file-version --resource.product-version || exit /b 1
+
+      - name: 'Restore managed projects'
+        shell: cmd
+        run: |
+          dotnet restore .\ControlApp\ || exit /b 1
+          dotnet restore .\ControlApp.Tests\ || exit /b 1
+          dotnet restore .\ipctest\ || exit /b 1
+
+      - name: 'Test ControlApp'
+        shell: cmd
+        run: dotnet test .\ControlApp.Tests\ControlApp.Tests.csproj --configuration Release --no-restore
+
+      - name: 'Test config parser and pressure filter'
+        shell: cmd
+        run: .\build.cmd TestConfigParser --target-platform x64
+
+      - name: 'Build'
+        shell: cmd
+        run: .\build.cmd Compile PublishControlApp --target-platform x64
+
+      - name: 'Upload'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dshidmini-personal-x64
+          if-no-files-found: error
+          path: |
+            bin/x64/dshidmini/
+            bin/x64/dshidmini.pdb
+            bin/ControlApp.exe
+            LICENSE
