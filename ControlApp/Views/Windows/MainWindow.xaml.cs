@@ -19,7 +19,6 @@ public partial class MainWindow : INavigationWindow
     private readonly UnsupportedAdapterStatusService _unsupportedAdapterStatusService;
     private readonly DsHidMiniDeviceFaultStatusService _deviceFaultStatusService;
     private readonly DonationPromptService _donationPromptService;
-    private readonly ControlAppUpdateService _updateService;
     private bool _startupPromptsStarted;
 
     public MainWindow(
@@ -32,7 +31,6 @@ public partial class MainWindow : INavigationWindow
         IServiceProvider serviceProvider,
         ISnackbarService snackbarService,
         IContentDialogService contentDialogService,
-        ControlAppUpdateService updateService,
         DonationPromptService donationPromptService
     )
     {
@@ -43,7 +41,6 @@ public partial class MainWindow : INavigationWindow
         _defenderBtStatusService = defenderBtStatusService;
         _unsupportedAdapterStatusService = unsupportedAdapterStatusService;
         _deviceFaultStatusService = deviceFaultStatusService;
-        _updateService = updateService;
         _donationPromptService = donationPromptService;
 
         SystemThemeWatcher.Watch(this);
@@ -113,15 +110,6 @@ public partial class MainWindow : INavigationWindow
         catch (Exception ex)
         {
             Log.Logger.Warning(ex, "Startup donation prompt failed.");
-        }
-
-        try
-        {
-            await _updateService.CheckOnStartupAsync();
-        }
-        catch (Exception ex)
-        {
-            Log.Logger.Warning(ex, "Startup update check failed.");
         }
     }
 

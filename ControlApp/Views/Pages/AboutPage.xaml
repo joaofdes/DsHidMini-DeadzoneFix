@@ -51,15 +51,16 @@
                     NavigateUri="https://docs.nefarius.at/Donations/" />
             </StackPanel>
 
-            <ui:Button
+            <ui:HyperlinkButton
                 Margin="0,0,0,8"
                 HorizontalAlignment="Left"
-                Command="{Binding ViewModel.CheckForUpdatesCommand}"
-                Content="Check for updates" />
+                Content="See releases"
+                Icon="{ui:SymbolIcon Open24}"
+                NavigateUri="https://github.com/joaofdes/DsHidMini-DeadzoneFix/releases" />
             <TextBlock
                 Margin="0,0,0,24"
                 Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                Text="Looks for a newer ControlApp on Buildbot, even if you already skipped an update today."
+                Text="This is DsHidMini Deadzone Fix V1.0, an unofficial version. Official DsHidMini updates remove the button pressure thresholds."
                 TextWrapping="Wrap" />
 
             <TextBlock
