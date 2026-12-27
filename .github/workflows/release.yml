@@ -1,0 +1,34 @@
+name: 'Publish release'
+
+# Publishes the installer from the newest successful Personal build, without rebuilding it.
+on:
+  push:
+    tags:
+      - 'deadzone-v*'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    if: github.repository != 'nefarius/DsHidMini'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+
+      - name: 'Publish tested installer'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          run=$(gh run list --workflow personal-build.yml --branch master --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --name installer --dir out
+          (cd out && tr -d '\r' < SHA256.txt | sha256sum --check)
+          gh release create "$TAG" out/*.msi out/SHA256.txt --verify-tag --latest \
+            --title "DsHidMini Deadzone Fix V${TAG#deadzone-v}" --notes-file .github/release-notes.md
