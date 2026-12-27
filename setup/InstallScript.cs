@@ -33,12 +33,16 @@ namespace Nefarius.DsHidMini.Setup;
 
 internal class InstallScript
 {
+    // Registry key name that ControlApp reads; not shown to users
     public const string ProductName = "Nefarius DsHidMini Driver";
+    public const string DisplayName = "DsHidMini Deadzone Fix (unofficial)";
+    public const string FixVersion = "1.0";
+    public const string RepositoryUrl = "https://github.com/joaofdes/DsHidMini-DeadzoneFix";
     public const string CustomActionManifestName = "ca-support-assemblies.txt";
     public const string ManifestsDir = "manifests";
     public const string EtwManifestName = "DsHidMini.man";
 
-    public static Uri InstallationSuccessfulUrl = new("https://docs.nefarius.at/projects/DsHidMini/v3/Welcome/Installation-Successful/");
+    public static Uri InstallationSuccessfulUrl = new(RepositoryUrl + "#set-the-thresholds");
 
     /// <summary>
     /// Builds and emits the MSI installer for the Nefarius DsHidMini drivers and packaged artifacts.
@@ -56,7 +60,7 @@ internal class InstallScript
         }
 
         Version version = Version.Parse(BuildVariables.SetupVersion);
-        const string driverPath = @"..\artifacts\drivers\x64\dshidmini.dll";
+        const string driverPath = @"..\artifacts\drivers\dshidmini.dll";
         Version driverVersion = Version.Parse(FileVersionInfo.GetVersionInfo(driverPath).FileVersion);
 
         const string filterPath = @"igfilter\nssmkig_x64\nssmkig.sys";
@@ -94,7 +98,7 @@ internal class InstallScript
 
         string[] customActionAssemblies = GetCustomActionSupportAssemblies();
 
-        ManagedProject project = new(ProductName,
+        ManagedProject project = new(DisplayName,
             new InstallDir(@"%ProgramFiles%\Nefarius Software Solutions\DsHidMini",
                 new Dir(driversFeature, "nefcon")
                 {
@@ -108,7 +112,6 @@ internal class InstallScript
                 new Dir(driversFeature, ManifestsDir,
                     new File(driversFeature, $@"..\driver\{EtwManifestName}")
                 ),
-                new File(driversFeature, "nefarius_DsHidMini_Updater.exe"),
                 new File(driversFeature, @"..\artifacts\bin\ControlApp.exe")
             ),
             new Dir(driversFeature, @"%ProgramMenu%\Nefarius Software Solutions\DsHidMini",
@@ -118,6 +121,14 @@ internal class InstallScript
                 Step.LaunchConditions,
                 Condition.NOT_Installed)
             {
+                RefAssemblies = customActionAssemblies
+            },
+            new ElevatedManagedAction(CustomActions.RollbackCertificate, Return.check,
+                When.After,
+                Step.InstallFiles,
+                Condition.NOT_Installed)
+            {
+                Execute = Execute.rollback,
                 RefAssemblies = customActionAssemblies
             },
             new ElevatedManagedAction(CustomActions.InstallDrivers, Return.check,
@@ -167,14 +178,8 @@ internal class InstallScript
                 "The .NET 10 Desktop Runtime (x64) is required by DsHidMini Control App. " +
                 "Please download and install it from https://dotnet.microsoft.com/download/dotnet/10.0 " +
                 "and then re-run this installer."),
+            new Error("9002", "This version only supports 64-bit Intel and AMD PCs."),
             new ManagedAction(CustomActions.InstallBthPS3, Return.check,
-                When.After,
-                Step.InstallFinalize,
-                Condition.NOT_Installed)
-            {
-                RefAssemblies = customActionAssemblies
-            },
-            new ManagedAction(CustomActions.RegisterUpdater, Return.check,
                 When.After,
                 Step.InstallFinalize,
                 Condition.NOT_Installed)
@@ -188,16 +193,6 @@ internal class InstallScript
             {
                 RefAssemblies = customActionAssemblies
             },
-            // Only a full uninstall should unregister the updater. Conditioning this on
-            // Installed would also fire on repair and modify, where RegisterUpdater does not
-            // run, leaving the updater deregistered with nothing putting it back.
-            new ManagedAction(CustomActions.DeregisterUpdater, Return.check,
-                When.Before,
-                Step.RemoveFiles,
-                new Condition("REMOVE=\"ALL\""))
-            {
-                RefAssemblies = customActionAssemblies
-            },
             new RegKey(driversFeature, RegistryHive.LocalMachine,
                 $@"Software\Nefarius Software Solutions e.U.\{ProductName}",
                 new RegValue("Path", "[INSTALLDIR]") { Win64 = true },
@@ -208,7 +203,7 @@ internal class InstallScript
         )
         {
             ManagedUI = new ManagedUI(),
-            OutFileName = $"Nefarius_DsHidMini_Drivers_x64_arm64_v{version}",
+            OutFileName = $"DsHidMini-DeadzoneFix-v{FixVersion}-x64",
             Version = version,
             Platform = Platform.x64,
             // Entities without an explicit feature would otherwise land in WixSharp's
@@ -252,9 +247,9 @@ internal class InstallScript
         project.AfterInstall += ProjectOnAfterInstall;
 
         project.ControlPanelInfo.ProductIcon = @"..\assets\FireShock.ico";
-        project.ControlPanelInfo.Manufacturer = "Nefarius Software Solutions e.U.";
-        project.ControlPanelInfo.HelpLink = "https://docs.nefarius.at/Community-Support/";
-        project.ControlPanelInfo.UrlInfoAbout = "https://github.com/nefarius/DsHidMini";
+        project.ControlPanelInfo.Manufacturer = "joaofdes";
+        project.ControlPanelInfo.HelpLink = RepositoryUrl;
+        project.ControlPanelInfo.UrlInfoAbout = RepositoryUrl;
         project.ControlPanelInfo.NoModify = true;
 
         project.ResolveWildCards();
@@ -416,8 +411,8 @@ internal class InstallScript
         [
             @"..\artifacts\drivers\dshidmini.inf",
             @"..\artifacts\drivers\dshidmini.cat",
-            @"..\artifacts\drivers\x64\dshidmini.dll",
-            @"..\artifacts\drivers\ARM64\dshidmini.dll",
+            @"..\artifacts\drivers\dshidmini.dll",
+            @"..\artifacts\drivers\" + DriverCertificate.FileName,
             @"igfilter\nssmkig_x64\igfilter.inf",
             @"igfilter\nssmkig_x64\nssmkig.sys",
             @"igfilter\nssmkig_ARM64\igfilter.inf",
@@ -425,7 +420,6 @@ internal class InstallScript
             @"..\artifacts\bin\ControlApp.exe",
             @"nefcon\x64\nefconc.exe",
             @"nefcon\ARM64\nefconc.exe",
-            @"nefarius_DsHidMini_Updater.exe",
             $@"..\driver\{EtwManifestName}"
         ];
 
@@ -446,6 +440,7 @@ internal class InstallScript
         if (e.IsUninstalling)
         {
             bool rebootRequired = CustomActions.UninstallDrivers(e.Session);
+            DriverCertificate.RemoveAll(e.Session.Log);
 
             // During an upgrade the old product is removed first; keep (or record) the requirement so
             // the new product's InstallDrivers can carry it forward. Only a full uninstall clears it.
@@ -482,6 +477,16 @@ public static class CustomActions
     [CustomAction]
     public static ActionResult CheckDotNetRuntime(Session session)
     {
+        if (!string.Equals(ArchitectureInfo.PlatformShortName, "X64", StringComparison.OrdinalIgnoreCase))
+        {
+            Record unsupported = new(1);
+            unsupported[1] = "9002";
+            session.Message(
+                InstallMessage.User | (InstallMessage)MessageButtons.OK | (InstallMessage)MessageIcon.Error,
+                unsupported);
+            return ActionResult.Failure;
+        }
+
         const int requiredMajor = 10;
         string runtimeDir = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
@@ -575,9 +580,22 @@ public static class CustomActions
             return ActionResult.Failure;
         }
 
+        try
+        {
+            DriverCertificate.RemoveAll(session.Log);
+            DriverCertificate.Trust(Path.Combine(driversDir, DriverCertificate.FileName), session.Log);
+        }
+        catch (Exception ex)
+        {
+            session.Log($"Trusting the driver certificate failed: {ex}");
+            DriverCertificate.RemoveAll(session.Log);
+            return ActionResult.Failure;
+        }
+
         if (!Devcon.Install(dshidminiInfPath, out bool dshidminiRebootRequired))
         {
             int error = Marshal.GetLastWin32Error();
+            DriverCertificate.RemoveAll(session.Log);
             session.Log(
                 $"Driver installation failed with win32 error: {error}, message: {Win32Exception.GetMessageFor(error)}");
 
@@ -593,7 +611,7 @@ public static class CustomActions
 
         // An upgrade removes the old product first, which can leave the previous driver
         // loaded without any reboot flag reaching this action. Inspect the devnodes.
-        Version? packageVersion = TryReadFileVersion(Path.Combine(driversDir, archShortName, "dshidmini.dll"));
+        Version? packageVersion = TryReadFileVersion(Path.Combine(driversDir, "dshidmini.dll"));
         List<DevNodeRebootInfo> devNodes = CollectDevNodeRebootInfo(session);
         if (RebootPendingDecision.Decide(rebootRequired, packageVersion, devNodes, out string rebootReason))
         {
@@ -709,55 +727,14 @@ public static class CustomActions
         return ActionResult.Success;
     }
 
+    /// <summary>
+    ///     Stops trusting the driver certificate when a later install step fails.
+    /// </summary>
     [CustomAction]
-    public static ActionResult RegisterUpdater(Session session)
+    public static ActionResult RollbackCertificate(Session session)
     {
-        DirectoryInfo installDir = new(session.Property("INSTALLDIR"));
-        string updaterPath = Path.Combine(installDir.FullName, "nefarius_DsHidMini_Updater.exe");
-
-        CommandResult? result = Cli.Wrap(updaterPath)
-            .WithArguments(builder => builder
-                .Add("--install")
-                .Add("--silent")
-            )
-            .WithValidation(CommandResultValidation.None)
-            .ExecuteAsync()
-            .GetAwaiter()
-            .GetResult();
-
-        session.Log(
-            $"Updater registration {(result.IsSuccess ? "succeeded" : "failed")}, exit code: {result.ExitCode}");
-
+        DriverCertificate.RemoveAll(session.Log);
         return ActionResult.Success;
-    }
-
-    [CustomAction]
-    public static ActionResult DeregisterUpdater(Session session)
-    {
-        try
-        {
-            DirectoryInfo installDir = new(session.Property("INSTALLDIR"));
-            string updaterPath = Path.Combine(installDir.FullName, "nefarius_DsHidMini_Updater.exe");
-
-            CommandResult? result = Cli.Wrap(updaterPath)
-                .WithArguments(builder => builder
-                    .Add("--uninstall")
-                    .Add("--silent")
-                )
-                .WithValidation(CommandResultValidation.None)
-                .ExecuteAsync()
-                .GetAwaiter()
-                .GetResult();
-
-            session.Log(
-                $"Updater de-registration {(result.IsSuccess ? "succeeded" : "failed")}, exit code: {result.ExitCode}");
-
-            return ActionResult.Success;
-        }
-        catch
-        {
-            return ActionResult.Success;
-        }
     }
 
     /// <summary>
