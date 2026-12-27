@@ -1,109 +1,105 @@
-> [!WARNING]
-> **No other official website exists** for this project besides this GitHub repository (github.com/nefarius/DsHidMini) and sites hosted on `*.nefarius.at` (e.g. docs.nefarius.at, discord.nefarius.at).
->
-> **Anyone claiming otherwise is a scammer and a fraud.** Do not trust other websites, download links, or people claiming to represent this project. Please be wary and only use the sources listed above.
+# DsHidMini Deadzone Fix
 
----
+A modified [DsHidMini](https://github.com/nefarius/DsHidMini) for worn PS3 controllers that press buttons on their own.
 
-# <img src="assets/FireShock.png" align="left" alt="DsHidMini logo" height="140" />DsHidMini
+The buttons on a DualShock 3 are pressure sensitive. As the controller ages, those sensors can report pressure while nobody is touching them, and Windows sees buttons held down. This version adds an adjustable minimum pressure for every pressure-sensitive button. Anything below it is ignored.
 
-[![Build status](https://github.com/nefarius/DsHidMini/actions/workflows/build.yml/badge.svg)](https://github.com/nefarius/DsHidMini/actions/workflows/build.yml) [![GitHub All Releases](https://img.shields.io/github/downloads/nefarius/DsHidMini/total)](https://somsubhra.github.io/github-release-stats/?username=nefarius&repository=DsHidMini) ![GitHub issues](https://img.shields.io/github/issues/nefarius/DsHidMini) [![Discord](https://img.shields.io/discord/346756263763378176.svg)](https://discord.nefarius.at/) [![Website](https://img.shields.io/website-up-down-green-red/https/docs.nefarius.at.svg?label=docs.nefarius.at)](https://docs.nefarius.at/)
+![The button pressure thresholds section in ControlApp](assets/button-pressure-thresholds.png)
 
-Virtual HID Mini user-mode driver for Sony DualShock 3/SIXAXIS and Navigation
-controllers, plus PS1/PS2 USB adapters (ShanWan and DualShock 3 identity),
-on Windows 10/11.
+> **Status:** V1.0 is written and its automated tests pass. The installer is not published yet, and this version has not been tested on a real controller yet.
 
-## Version 3 (Stable)
+This is an unofficial fork. It is not made, reviewed or supported by Nefarius Software Solutions, so please don't report problems with it to the original project.
 
-Version 3 is the current stable release. Get the latest build from [releases](https://github.com/nefarius/DsHidMini/releases). Highlights include a modern installer and configuration app, **ARM64** and **Windows 11** support, calibrated motion telemetry, LED/dead-zone/rumble customization, and Xbox One emulation. Support and updates are available on [Discord](https://discord.nefarius.at/) or [Mastodon](https://fosstodon.org/@Nefarius).
+## What it changes
 
-## Repository activity
+- One threshold for each of the 12 pressure-sensitive buttons: L1, L2, R1, R2, the four D-pad directions, Triangle, Circle, Cross and Square.
+- A slider that sets every button except L2 and R2 at once.
+- An on/off switch. The feature is off until you turn it on.
+- Works over USB and Bluetooth, and in every HID mode.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://ghstats.api.nefarius.systems/widgets/github/nefarius/DsHidMini/changes/latest?foregroundColour=%23C4D1DE&maxCommits=10">
-  <source media="(prefers-color-scheme: light)" srcset="https://ghstats.api.nefarius.systems/widgets/github/nefarius/DsHidMini/changes/latest?maxCommits=10">
-  <img alt="Repository activity" src="https://ghstats.api.nefarius.systems/widgets/github/nefarius/DsHidMini/changes/latest?maxCommits=10">
-</picture>
+Select, Start, PS, L3 and R3 have no pressure sensors, so they are not affected. The analog sticks keep the dead zone settings DsHidMini already had.
 
-## Summary
+## Install
 
-DsHidMini is a self-contained [user-mode driver](https://learn.microsoft.com/windows-hardware/drivers/wdf/overview-of-the-umdf) for Windows 10/11 that presents Sony DualShock 3/SIXAXIS and Navigation controllers, and PS1/PS2 USB adapters (ShanWan and DualShock 3 identity), as configurable, standard-compliant HID devices. Games and apps can use [DirectInput](https://learn.microsoft.com/previous-versions/windows/desktop/ee416842(v=vs.85)), [Raw Input](https://learn.microsoft.com/windows/win32/inputdev/raw-input), the [HID API](https://learn.microsoft.com/windows-hardware/drivers/hid/introduction-to-hid-concepts), or XInput (via the optional [XInput Bridge](XInputBridge/README.md)). The driver supports **USB** and **Bluetooth** through [BthPS3](https://github.com/nefarius/BthPS3); the ControlApp configures modes and device behavior. Full documentation: [docs.nefarius.at/projects/DsHidMini](https://docs.nefarius.at/projects/DsHidMini/).
+There is no installer to download yet. When it is ready, it will be on the [Releases](https://github.com/joaofdes/DsHidMini-DeadzoneFix/releases) page, and the steps will be added here.
 
-## Features
+## Set the thresholds
 
-- **Bluetooth** with [BthPS3](https://github.com/nefarius/BthPS3)
-  (v2.0.144+); configurable pairing, idle disconnect, and quick-disconnect
-  combo (defaults: 5 minutes and **L1 + R1 + PS** held for 1 second)
-- **HID modes:** single Gamepad (including pressure-sensitive buttons), split/multi device, Sony sixaxis emulation, **DualShock 4** (for [DS4Windows](https://github.com/Ryochan7/DS4Windows)), **Xbox / XInput** for modern games, and **Common Gamepad (CGP)** — a single DirectInput-friendly device without pressure-sensitive button sliders, for older games with limited axis support (see [issue #68](https://github.com/nefarius/DsHidMini/issues/68)), and **CGS** — the same gamepad plus standard HID Sensor accelerometer/gyrometer collections for HIDAPI, Windows Sensors and GameInput (see [docs/MOTION.md](docs/MOTION.md#exposing-motion-to-applications))
-- **Rumble** exposed as Force Feedback
-- **LEDs** — player-index and bar-graph battery modes, charging animation,
-  custom static/flashing patterns, and application-controlled output
-- **Motion** — calibrated accelerometer and single-axis gyroscope processing,
-  live telemetry, and a ControlApp viewer; Bluetooth reuses calibration cached
-  by the controller's USB instance ([implementation notes](docs/MOTION.md))
-- **Device management** — controller identification and capability reporting,
-  pairing to the current host, Bluetooth disconnect, runtime rumble/LED
-  controls, and wired USB power-off
-- **Compatibility:** [PCSX2](https://pcsx2.net/), [RPCS3](https://rpcs3.net/), [DS4Windows](https://github.com/Ryochan7/DS4Windows) (v2.2.10+), [RetroArch](https://www.retroarch.com/), [x360ce](https://www.x360ce.com/), [Dolphin](https://dolphin-emu.org/), [DuckStation](https://github.com/stenzek/duckstation); see [issue #40](https://github.com/nefarius/DsHidMini/issues/40) for XInput/DS4 notes
-- **Navigation Controller** — supported ([#48](https://github.com/nefarius/DsHidMini/issues/48)); one LED, no rumble; see [docs/NAVIGATION_CONTROLLER.md](docs/NAVIGATION_CONTROLLER.md)
-- **ShanWan PS1/PS2 USB adapter** (`VID_2563` / `PID_0575`) — buttons, hat, sticks, pressure, and rumble; no LEDs or motion; see [docs/THIRD_PARTY_HID_ADAPTER.md](docs/THIRD_PARTY_HID_ADAPTER.md)
-- **DS3-identity PS1/PS2 USB adapter** (`VID_054C` / `PID_0268`, `bMaxPacketSize0 8`; Ejoyous and resold firmware) — DS3 protocol, rumble; no LEDs, motion, or Bluetooth; see [docs/DS3_IDENTITY_ADAPTER.md](docs/DS3_IDENTITY_ADAPTER.md)
+1. Open **ControlApp**, the DsHidMini app.
+2. Go to **Devices** and select your controller.
+3. Open the **Configure** tab. To change only this controller, set **Settings mode** to **Custom**. To use the same values on several controllers, edit a profile under **Profiles** instead.
+4. Find **Button pressure thresholds** and turn on **Ignore light presses**.
+5. Move the sliders, then select **Apply changes** (**Save changes** in a profile).
 
-## Unsupported hardware
+**Reset** puts the section back to its defaults, which also turns it off.
 
-- The PlayStation Move Motion Controller is not in scope.
-- **Twin USB Joystick / GreenAsia-PantherLord PS1/PS2 adapter** (`VID_0810` / `PID_0001`) — left to the Windows inbox HID driver; ControlApp warns when one is present. See [docs/TWIN_USB_ADAPTER.md](docs/TWIN_USB_ADAPTER.md).
+### Find the right values
 
-See the [issue tracker](https://github.com/nefarius/DsHidMini/issues) for known bugs
-and in-progress work.
+1. Select your controller under **Devices** and open the **Input tester**.
+2. Hold the controller the way you normally play, without pressing anything.
+3. Note the highest number each button shows.
+4. Set each threshold a little above that number.
 
-## Repository layout
+The input tester always shows the raw readings, even with thresholds on. To check the result, use a game or another gamepad tester.
 
-| Path | Description |
-|------|--------------|
-| [driver/](driver/README.md) | UMDF driver: HID modes, USB/Bth, config, build (WDK, DMF) |
-| [XInputBridge/](XInputBridge/README.md) | XInput proxy DLL (`XInput1_3.dll`), extended API for DS3 pressure data |
-| [setup/](setup/README.md) | MSI installer (WixSharp). Release procedure: [docs/RELEASE.md](docs/RELEASE.md) |
-| [ControlApp/](ControlApp/README.md) | Configuration and motion-viewer app (WPF, .NET 10) |
-| [SDK/Nefarius.DsHidMini.IPC/](SDK/Nefarius.DsHidMini.IPC/README.md) | .NET IPC SDK for reports, motion telemetry, and runtime commands |
-| [DSHMC/](DSHMC/) | **Deprecated** legacy control utility. Use [ControlApp/](ControlApp/) |
-| [docs/](docs/README.md) | R&D notes; official docs at [docs.nefarius.at](https://docs.nefarius.at/projects/DsHidMini/) |
+| Setting | Default | Range |
+|---|---|---|
+| Ignore light presses | Off | On / Off |
+| L2 and R2 | 30 | 0–255 |
+| All other buttons | 85 | 0–255 |
 
-For **how the driver works** (UMDF, DMF, config) and **build prerequisites** (Visual Studio, WDK, DMF), see [driver/README.md](driver/README.md). For the XInput Bridge build, see [XInputBridge/README.md](XInputBridge/README.md).
+A threshold of 0 turns filtering off for that button. A higher threshold ignores more drift, but you have to press harder.
 
-### Building
+## How it works
 
-From the repository root, run `.\build.cmd Compile`. The NUKE build prepares
-DMF and rebuilds the solution; pass `--configuration Release` for a release
-build. Component-specific targets and tests are documented in
-[driver/README.md](driver/README.md) and
-[XInputBridge/README.md](XInputBridge/README.md). Tagged production releases
-(Partner Center CAB, attested drivers, MSI) are documented in
-[docs/RELEASE.md](docs/RELEASE.md).
+The controller reports each of these buttons twice: as pressed or not pressed, and as a pressure from 0 to 255. A worn sensor raises both, so the driver filters both.
 
-## Licensing
+- **Below the threshold**, the button is reported as released with a pressure of 0.
+- **Above the threshold**, the remaining range is stretched back to 1–255. With a threshold of 85, a reading of 85 becomes 1, 170 becomes 128, and 255 stays 255. Light presses stay light.
+- **While held**, a button is released slightly lower than where it was pressed. The gap is one eighth of the threshold, so 85 releases below 75. This stops a wobbling reading from tapping the button repeatedly.
 
-This solution contains **BSD-3-Clause** and other licensed components; see the individual `LICENSE` files. Community project, not affiliated with Sony Interactive Entertainment Inc. "PlayStation", "PSP", "PS2", "PS one", "DUALSHOCK", and "SIXAXIS" are registered trademarks of Sony Interactive Entertainment Inc.
+The filter runs before the driver checks button combos and the Bluetooth idle timer, so stuck buttons no longer keep the controller awake.
 
-## Documentation
+The filter is in [`driver/DsPressureFilter.h`](driver/DsPressureFilter.h).
 
-[Project page](https://docs.nefarius.at/projects/DsHidMini/) — user guides, HID modes, installation.
+### Config file
 
-## Installation
+ControlApp writes the settings for you. They are stored in `C:\ProgramData\DsHidMini\DsHidMini.json`, inside the block for the active HID mode:
 
-Pre-built binaries and instructions: [releases](https://github.com/nefarius/DsHidMini/releases). Installation steps: [How to Install](https://docs.nefarius.at/projects/DsHidMini/v3/How-to-Install/).
+```json
+"XInput": {
+  "ButtonPressureThresholds": {
+    "IsEnabled": true,
+    "Up": 85, "Right": 85, "Down": 85, "Left": 85,
+    "L2": 30, "R2": 30, "L1": 85, "R1": 85,
+    "Triangle": 85, "Circle": 85, "Cross": 85, "Square": 85
+  }
+}
+```
 
-## Support
+## Good to know
 
-[Community support guidelines](https://docs.nefarius.at/Community-Support/).
+- **Official updates replace this version.** A newer official DsHidMini release does not contain this feature. Decline updates offered by ControlApp or the DsHidMini updater if you want to keep it.
+- **A threshold hides the wear, it doesn't repair it.** On many DualShock 3 controllers the cause is a worn foam pad behind the button ribbon. [wikiHow](https://www.wikihow.com/Fix-a-PS3-Controller) shows how to fix that.
 
-## Sponsors
+## Build it yourself
 
-[<img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/jetbrains/jetbrains-original.svg" title="JetBrains ReSharper" alt="JetBrains" width="120" height="120"/>](https://www.jetbrains.com/resharper/)
+The [Personal build](.github/workflows/personal-build.yml) workflow builds the 64-bit driver and ControlApp on GitHub. Its output is unsigned. To build on your own PC, follow the [driver README](driver/README.md).
 
-## Sources & credits
+## Version history
 
-- **Related:** [ScpToolkit](https://github.com/nefarius/ScpToolkit), [FireShock](https://github.com/nefarius/FireShock), [AirBender](https://github.com/nefarius/AirBender), [WireShock](https://github.com/nefarius/WireShock), [EmuController](https://github.com/FirstPlatoLV/EmuController), [USB_Host_Shield_2.0 PS3 Info](https://github.com/felis/USB_Host_Shield_2.0/wiki/PS3-Information#USB)
-- **Dependencies:** [DMF](https://github.com/microsoft/DMF), [cJSON](https://github.com/DaveGamble/cJSON), [HIDAPI](https://github.com/libusb/hidapi)
-- **References:** [Eleccelerator DualShock 3](http://eleccelerator.com/wiki/index.php?title=DualShock_3), [HID Usage Tables](https://usb.org/sites/default/files/documents/hut1_12v2.pdf), [The HID Page](http://janaxelson.com/hidpage.htm), [CircumSpector/Research Sony DS3](https://github.com/CircumSpector/Research/tree/master/Sony%20DualShock%203), [linux hid-sony](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-sony.c)
-- **DevOps:** [GitHub Actions](https://github.com/features/actions), [NUKE](https://nuke.build/)
+### V1.0
+
+Based on DsHidMini 3.28.0.
+
+- Added a pressure threshold for each of the 12 pressure-sensitive buttons.
+- Added the "Button pressure thresholds" section to ControlApp.
+- Light presses above the threshold are scaled smoothly.
+- Added a small release gap to stop buttons from flickering.
+- Stuck buttons no longer block the Bluetooth idle disconnect.
+
+## Credits and license
+
+DsHidMini is made by Benjamin Höglinger-Stelzer (Nefarius) and its contributors. For everything else it does, see the [original project](https://github.com/nefarius/DsHidMini) and its [documentation](https://docs.nefarius.at/projects/DsHidMini/).
+
+Released under the [BSD 3-Clause License](LICENSE), like the original.
