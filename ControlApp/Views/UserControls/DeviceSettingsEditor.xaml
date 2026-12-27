@@ -602,6 +602,84 @@
             </DockPanel>
         </DataTemplate>
 
+        <!--  Template: button pressure thresholds  -->
+        <DataTemplate DataType="{x:Type deviceSettings:ButtonPressureSettingsViewModel}">
+            <StackPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <ui:ToggleSwitch
+                        AutomationProperties.Name="Ignore light presses"
+                        DockPanel.Dock="Right"
+                        IsChecked="{Binding IsEnabled}" />
+                    <ui:TextBlock
+                        Style="{StaticResource SettingsFieldLabel}"
+                        HorizontalAlignment="Left"
+                        Text="Ignore light presses:" />
+                </DockPanel>
+                <ui:TextBlock
+                    Margin="0,0,0,16"
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Text="For worn controllers that press buttons on their own. A button only registers once its pressure (0–255) reaches the value set here; 0 turns this off for that button. The input tester shows what each button reads while you hold the controller."
+                    TextWrapping="Wrap" />
+                <StackPanel IsEnabled="{Binding IsEnabled}">
+                    <Grid Style="{StaticResource SettingsSliderRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" MinWidth="88" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource SettingsSliderLabel}" Text="All except L2 and R2" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Style="{StaticResource SettingsSliderValue}"
+                            Text="{Binding AllButtonsThreshold}" />
+                        <Slider
+                            Grid.Column="2"
+                            Height="24"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="All except L2 and R2"
+                            IsSnapToTickEnabled="True"
+                            Maximum="255"
+                            Minimum="0"
+                            TickFrequency="1"
+                            Value="{Binding AllButtonsThreshold}" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Buttons}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,20,4" MinHeight="40">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" MinWidth="88" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource SettingsSliderLabel}" Text="{Binding Name}" />
+                                    <TextBlock
+                                        Grid.Column="1"
+                                        Style="{StaticResource SettingsSliderValue}"
+                                        Text="{Binding Threshold}" />
+                                    <Slider
+                                        Grid.Column="2"
+                                        Height="24"
+                                        VerticalAlignment="Center"
+                                        AutomationProperties.Name="{Binding Name}"
+                                        IsSnapToTickEnabled="True"
+                                        Maximum="255"
+                                        Minimum="0"
+                                        TickFrequency="1"
+                                        Value="{Binding Threshold}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+
         <!--  Template: Rumble general  -->
         <DataTemplate DataType="{x:Type deviceSettings:GeneralRumbleSettingsViewModel}">
             <DockPanel>

@@ -48,6 +48,23 @@ public class DshmDeviceSettings
         public double? PolarValue { get; set; }
     }
 
+    public class ButtonPressureThresholdSettings
+    {
+        public bool? IsEnabled { get; set; }
+        public byte? Up { get; set; }
+        public byte? Right { get; set; }
+        public byte? Down { get; set; }
+        public byte? Left { get; set; }
+        public byte? L2 { get; set; }
+        public byte? R2 { get; set; }
+        public byte? L1 { get; set; }
+        public byte? R1 { get; set; }
+        public byte? Triangle { get; set; }
+        public byte? Circle { get; set; }
+        public byte? Cross { get; set; }
+        public byte? Square { get; set; }
+    }
+
     public class HeavyRescaleSettings
     {
         public bool? IsEnabled { get; set; }
@@ -135,6 +152,7 @@ public class DshmHidModeSettings
     public MotionSensorFrame? MotionSensorFrame { get; set; }
     public DshmDeviceSettings.DeadZoneSettings DeadZoneLeft { get; set; } = new();
     public DshmDeviceSettings.DeadZoneSettings DeadZoneRight { get; set; } = new();
+    public DshmDeviceSettings.ButtonPressureThresholdSettings ButtonPressureThresholds { get; set; } = new();
     public DshmDeviceSettings.AllRumbleSettings RumbleSettings { get; set; } = new();
     public DshmDeviceSettings.AllLEDSettings LEDSettings { get; set; } = new();
     public DshmDeviceSettings.AxesFlipping FlipAxis { get; set; } = new();

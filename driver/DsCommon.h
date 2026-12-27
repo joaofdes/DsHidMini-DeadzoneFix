@@ -530,6 +530,46 @@ typedef struct _DS_THUMB_SETTINGS
 } DS_THUMB_SETTINGS, * PDS_THUMB_SETTINGS;
 
 //
+// Friendly names for reading from JSON, in the order of the pressure values
+// in DS3_RAW_INPUT_REPORT
+// 
+static CONST PSTR G_DS_BUTTON_PRESSURE_NAMES[] =
+{
+	"Up",
+	"Right",
+	"Down",
+	"Left",
+	"L2",
+	"R2",
+	"L1",
+	"R1",
+	"Triangle",
+	"Circle",
+	"Cross",
+	"Square"
+};
+
+#define DS_BUTTON_PRESSURE_DEFAULT_THRESHOLD			85
+#define DS_BUTTON_PRESSURE_DEFAULT_TRIGGER_THRESHOLD	30
+
+//
+// Button pressure threshold settings
+// 
+typedef struct _DS_BUTTON_PRESSURE_SETTINGS
+{
+	//
+	// Should presses below the thresholds be ignored
+	// 
+	BOOLEAN IsEnabled;
+
+	//
+	// Minimum pressure per button, 0 turns filtering off for that button.
+	// Same order as G_DS_BUTTON_PRESSURE_NAMES.
+	// 
+	UCHAR Thresholds[12];
+} DS_BUTTON_PRESSURE_SETTINGS, * PDS_BUTTON_PRESSURE_SETTINGS;
+
+//
 // Rumble settings
 // 
 typedef struct _DS_RUMBLE_SETTINGS
@@ -751,6 +791,11 @@ typedef struct _DS_DRIVER_CONFIGURATION
 	// Thumb stick specific settings
 	// 
 	DS_THUMB_SETTINGS ThumbSettings;
+
+	//
+	// Button pressure thresholds
+	// 
+	DS_BUTTON_PRESSURE_SETTINGS ButtonPressure;
 
 	//
 	// Rumble customizing

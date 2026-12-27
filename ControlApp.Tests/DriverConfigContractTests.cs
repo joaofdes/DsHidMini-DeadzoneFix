@@ -304,6 +304,61 @@ public class DriverConfigContractTests
         Assert.Equal(transport, restored.OutputReport.BluetoothOutputReportTransport);
     }
 
+    [Fact]
+    public void RoundTrip_ButtonPressureThresholds_PreserveEveryButton()
+    {
+        DeviceSettings original = new();
+        original.ButtonPressure.IsEnabled = true;
+        original.ButtonPressure.Up = 1;
+        original.ButtonPressure.Right = 2;
+        original.ButtonPressure.Down = 3;
+        original.ButtonPressure.Left = 4;
+        original.ButtonPressure.L2 = 5;
+        original.ButtonPressure.R2 = 6;
+        original.ButtonPressure.L1 = 7;
+        original.ButtonPressure.R1 = 8;
+        original.ButtonPressure.Triangle = 9;
+        original.ButtonPressure.Circle = 10;
+        original.ButtonPressure.Cross = 11;
+        original.ButtonPressure.Square = 12;
+
+        DshmDeviceSettings driver = new();
+        DshmManagerToDriverConversion.ConvertDeviceSettingsToDriverFormat(original, driver);
+        string text = DshmConfigSerialization.Serialize(new DshmConfiguration { Global = driver });
+        JsonNode json = JsonNode.Parse(text)!["Global"]!["XInput"]!["ButtonPressureThresholds"]!;
+
+        DeviceSettings restored = new();
+        DshmManagerToDriverConversion.ConvertDriverFormatToDeviceSettings(
+            DshmConfigSerialization.Deserialize(text).Global, restored);
+
+        Assert.True(json["IsEnabled"]!.GetValue<bool>());
+        Assert.True(restored.ButtonPressure.IsEnabled);
+        Assert.Equal(1, json["Up"]!.GetValue<int>());
+        Assert.Equal(1, restored.ButtonPressure.Up);
+        Assert.Equal(2, json["Right"]!.GetValue<int>());
+        Assert.Equal(2, restored.ButtonPressure.Right);
+        Assert.Equal(3, json["Down"]!.GetValue<int>());
+        Assert.Equal(3, restored.ButtonPressure.Down);
+        Assert.Equal(4, json["Left"]!.GetValue<int>());
+        Assert.Equal(4, restored.ButtonPressure.Left);
+        Assert.Equal(5, json["L2"]!.GetValue<int>());
+        Assert.Equal(5, restored.ButtonPressure.L2);
+        Assert.Equal(6, json["R2"]!.GetValue<int>());
+        Assert.Equal(6, restored.ButtonPressure.R2);
+        Assert.Equal(7, json["L1"]!.GetValue<int>());
+        Assert.Equal(7, restored.ButtonPressure.L1);
+        Assert.Equal(8, json["R1"]!.GetValue<int>());
+        Assert.Equal(8, restored.ButtonPressure.R1);
+        Assert.Equal(9, json["Triangle"]!.GetValue<int>());
+        Assert.Equal(9, restored.ButtonPressure.Triangle);
+        Assert.Equal(10, json["Circle"]!.GetValue<int>());
+        Assert.Equal(10, restored.ButtonPressure.Circle);
+        Assert.Equal(11, json["Cross"]!.GetValue<int>());
+        Assert.Equal(11, restored.ButtonPressure.Cross);
+        Assert.Equal(12, json["Square"]!.GetValue<int>());
+        Assert.Equal(12, restored.ButtonPressure.Square);
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

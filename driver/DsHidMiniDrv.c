@@ -1,4 +1,5 @@
 #include "Driver.h"
+#include "DsPressureFilter.h"
 #include "DsHidMiniDrv.tmh"
 
 
@@ -705,6 +706,7 @@ static
 void
 DSHM_ProcessHidInputReport(
 	const PDEVICE_CONTEXT Context, 
+	const PDS3_RAW_INPUT_REPORT RawReport,
 	const PDS3_RAW_INPUT_REPORT Report
 )
 {
@@ -775,7 +777,7 @@ DSHM_ProcessHidInputReport(
 
 	if (NT_SUCCESS(DMF_ModuleReference(pModCtx->DmfModuleVirtualHidMini)))
 	{
-		DSHM_ParseInputReport(Context, pModCtx, Report);
+		DSHM_ParseInputReport(Context, pModCtx, RawReport, Report);
 
 		DMF_ModuleDereference(pModCtx->DmfModuleVirtualHidMini);
 	}
@@ -819,6 +821,7 @@ VOID DsUsb_EvtUsbInterruptPipeReadComplete(
 
 	const PDEVICE_CONTEXT pDevCtx = DeviceGetContext(Context);
 	DS3_RAW_INPUT_REPORT translatedReport;
+	DS3_RAW_INPUT_REPORT filteredReport;
 	PDS3_RAW_INPUT_REPORT pInReport;
 
 	if (pDevCtx->DeviceType == DsDeviceTypeThirdPartyHid)
@@ -974,7 +977,14 @@ VOID DsUsb_EvtUsbInterruptPipeReadComplete(
 		(void)DsLed_Refresh(pDevCtx, Ds3OutputReportSourceDriverLowPriority);
 	}
 
-	DSHM_ProcessHidInputReport(pDevCtx, pInReport);
+	filteredReport = *pInReport;
+	DsPressure_FilterReport(
+		&pDevCtx->Configuration.ButtonPressure,
+		&filteredReport,
+		&pDevCtx->PressureFilterPressedMask
+	);
+
+	DSHM_ProcessHidInputReport(pDevCtx, pInReport, &filteredReport);
 
 	FuncExitNoReturn(TRACE_DSHIDMINIDRV);
 }
@@ -998,7 +1008,9 @@ DsBth_HidInterruptReadContinuousRequestCompleted(
 	LARGE_INTEGER freq, * t1, t2;
 	LONGLONG ms;
 	DS_BATTERY_STATUS battery;
+	PDS3_RAW_INPUT_REPORT pRawReport;
 	PDS3_RAW_INPUT_REPORT pInReport;
+	DS3_RAW_INPUT_REPORT filteredReport;
 	WDFDEVICE device;
 
 	UNREFERENCED_PARAMETER(ClientBufferContextOutput);
@@ -1050,7 +1062,20 @@ DsBth_HidInterruptReadContinuousRequestCompleted(
 	//
 	// Skip to report ID
 	// 
-	pInReport = (PDS3_RAW_INPUT_REPORT)&buffer[1];
+	pRawReport = (PDS3_RAW_INPUT_REPORT)&buffer[1];
+
+	//
+	// Filter before anything below looks at the buttons, otherwise a worn
+	// sensor could trigger button combos or keep the controller from ever
+	// going idle
+	// 
+	filteredReport = *pRawReport;
+	DsPressure_FilterReport(
+		&pDevCtx->Configuration.ButtonPressure,
+		&filteredReport,
+		&pDevCtx->PressureFilterPressedMask
+	);
+	pInReport = &filteredReport;
 
 	//
 	// NOTE: the SIXAXIS.SYS GetFeatureReport emulation update used to happen
@@ -1375,7 +1400,7 @@ DsBth_HidInterruptReadContinuousRequestCompleted(
 		pDevCtx->Connection.Bth.IdleDisconnectTimestamp.QuadPart = 0;
 	}
 
-	DSHM_ProcessHidInputReport(pDevCtx, pInReport);
+	DSHM_ProcessHidInputReport(pDevCtx, pRawReport, pInReport);
 
 	return ContinuousRequestTarget_BufferDisposition_ContinuousRequestTargetAndContinueStreaming;
 }

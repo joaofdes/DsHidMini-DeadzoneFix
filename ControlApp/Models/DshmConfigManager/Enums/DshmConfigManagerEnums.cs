@@ -41,7 +41,8 @@ public enum SettingsModeGroups
     Unique_GPJ,
     Unique_SXS,
     Unique_DS4W,
-    Unique_XInput
+    Unique_XInput,
+    ButtonPressure
 }
 
 [SuppressMessage("ReSharper", "InconsistentNaming")]

@@ -30,6 +30,35 @@ public class SettingsCopyAndBindingTests
     }
 
     [Fact]
+    public void ButtonPressure_AllButtonsSlider_LeavesTriggersAlone()
+    {
+        DeviceSettings settings = new();
+        SettingsEditorViewModel editor = new(settings);
+
+        editor.ButtonPressureSettingsVM.AllButtonsThreshold = 100;
+        editor.SaveAllChangesToBackingData(settings);
+
+        Assert.Equal(100, settings.ButtonPressure.Up);
+        Assert.Equal(100, settings.ButtonPressure.R1);
+        Assert.Equal(ButtonPressureSettings.DefaultTriggerThreshold, settings.ButtonPressure.L2);
+        Assert.Equal(ButtonPressureSettings.DefaultTriggerThreshold, settings.ButtonPressure.R2);
+    }
+
+    [Fact]
+    public void ButtonPressure_AllButtonsSlider_WritingBackShownValueKeepsIndividualValues()
+    {
+        DeviceSettings settings = new();
+        settings.ButtonPressure.Cross = 120;
+        SettingsEditorViewModel editor = new(settings);
+
+        editor.ButtonPressureSettingsVM.AllButtonsThreshold = editor.ButtonPressureSettingsVM.AllButtonsThreshold;
+        editor.SaveAllChangesToBackingData(settings);
+
+        Assert.Equal(120, settings.ButtonPressure.Cross);
+        Assert.Equal(ButtonPressureSettings.DefaultThreshold, settings.ButtonPressure.Up);
+    }
+
+    [Fact]
     public void SettingsEditor_LoadSave_RoundTripsAllGroups()
     {
         DeviceSettings original = new();
@@ -40,6 +69,9 @@ public class SettingsCopyAndBindingTests
         original.Sticks.LeftStickData.IsDeadZoneEnabled = false;
         original.Sticks.RightStickData.IsDeadZoneEnabled = true;
         original.Sticks.RightStickData.InvertYAxis = true;
+        original.ButtonPressure.IsEnabled = true;
+        original.ButtonPressure.Cross = 120;
+        original.ButtonPressure.L2 = 12;
         original.LEDs.LedAuthority = DSHM_LEDsAuthority.Application;
         original.GeneralRumble.AlwaysStartInNormalMode = true;
         original.GeneralRumble.IsAltRumbleModeEnabled = true;
@@ -63,6 +95,9 @@ public class SettingsCopyAndBindingTests
         Assert.False(copy.Sticks.LeftStickData.IsDeadZoneEnabled);
         Assert.True(copy.Sticks.RightStickData.IsDeadZoneEnabled);
         Assert.Equal(original.Sticks.RightStickData.InvertYAxis, copy.Sticks.RightStickData.InvertYAxis);
+        Assert.True(copy.ButtonPressure.IsEnabled);
+        Assert.Equal(120, copy.ButtonPressure.Cross);
+        Assert.Equal(12, copy.ButtonPressure.L2);
         Assert.Equal(DSHM_LEDsAuthority.Application, copy.LEDs.LedAuthority);
         Assert.Equal(original.GeneralRumble.AlwaysStartInNormalMode, copy.GeneralRumble.AlwaysStartInNormalMode);
         Assert.True(copy.GeneralRumble.IsAltModeToggleButtonComboEnabled);

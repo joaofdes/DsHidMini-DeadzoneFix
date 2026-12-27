@@ -11,6 +11,7 @@ public abstract partial class DeviceSettingsViewModel : ObservableObject
         { SettingsModeGroups.LEDsControl, "LEDs control" },
         { SettingsModeGroups.WirelessSettings, "Wireless" },
         { SettingsModeGroups.SticksDeadzone, "Sticks DeadZone" },
+        { SettingsModeGroups.ButtonPressure, "Button pressure thresholds" },
         { SettingsModeGroups.RumbleGeneral, "Rumble" },
         { SettingsModeGroups.OutputReportControl, "Output report control" },
         { SettingsModeGroups.RumbleLeftStrRescale, "Left motor rescale" },

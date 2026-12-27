@@ -1078,6 +1078,34 @@ ConfigParseDeadZone(
 }
 
 static void
+ConfigParseButtonPressure(
+	_In_opt_ const cJSON* ButtonPressure,
+	_Inout_ PDS_BUTTON_PRESSURE_SETTINGS Target
+)
+{
+	BOOLEAN isEnabled = FALSE;
+	UCHAR threshold = 0;
+
+	if (ButtonPressure == NULL)
+	{
+		return;
+	}
+
+	if (ConfigTryGetBool(ButtonPressure, "IsEnabled", &isEnabled))
+	{
+		Target->IsEnabled = isEnabled;
+	}
+
+	for (ULONG index = 0; index < _countof(Target->Thresholds); index++)
+	{
+		if (ConfigTryGetUChar(ButtonPressure, G_DS_BUTTON_PRESSURE_NAMES[index], &threshold))
+		{
+			Target->Thresholds[index] = threshold;
+		}
+	}
+}
+
+static void
 ConfigNodeParse(
 	_In_ const cJSON* ParentNode,
 	_Inout_ PDS_DRIVER_CONFIGURATION Config,
@@ -1187,6 +1215,11 @@ ConfigNodeParse(
 				&Config->ThumbSettings.DeadZoneRight
 			);
 
+			ConfigParseButtonPressure(
+				ConfigGetObjectMember(modeSpecific, "ButtonPressureThresholds"),
+				&Config->ButtonPressure
+			);
+
 			rumbleSettings = ConfigGetObjectMember(modeSpecific, "RumbleSettings");
 			if (rumbleSettings)
 			{
@@ -1257,6 +1290,14 @@ ConfigSetDefaults(
 	Config->ThumbSettings.DeadZoneLeft.PolarValue = 3.0;
 	Config->ThumbSettings.DeadZoneRight.Apply = TRUE;
 	Config->ThumbSettings.DeadZoneRight.PolarValue = 3.0;
+
+	Config->ButtonPressure.IsEnabled = FALSE;
+	for (ULONG index = 0; index < _countof(Config->ButtonPressure.Thresholds); index++)
+	{
+		Config->ButtonPressure.Thresholds[index] = DS_BUTTON_PRESSURE_DEFAULT_THRESHOLD;
+	}
+	Config->ButtonPressure.Thresholds[4] = DS_BUTTON_PRESSURE_DEFAULT_TRIGGER_THRESHOLD; // L2
+	Config->ButtonPressure.Thresholds[5] = DS_BUTTON_PRESSURE_DEFAULT_TRIGGER_THRESHOLD; // R2
 
 	Config->RumbleSettings.DisableLeft = FALSE;
 	Config->RumbleSettings.DisableRight = FALSE;

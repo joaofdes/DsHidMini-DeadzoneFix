@@ -450,6 +450,26 @@ internal static class DshmConfigSerialization
             settings.DeadZoneRight = ParseDeadZone(rightDz);
         }
 
+        if (TryGetProperty(element, "ButtonPressureThresholds", out JsonElement pressure))
+        {
+            settings.ButtonPressureThresholds = new DshmDeviceSettings.ButtonPressureThresholdSettings
+            {
+                IsEnabled = ReadBool(pressure, "IsEnabled"),
+                Up = ReadByte(pressure, "Up"),
+                Right = ReadByte(pressure, "Right"),
+                Down = ReadByte(pressure, "Down"),
+                Left = ReadByte(pressure, "Left"),
+                L2 = ReadByte(pressure, "L2"),
+                R2 = ReadByte(pressure, "R2"),
+                L1 = ReadByte(pressure, "L1"),
+                R1 = ReadByte(pressure, "R1"),
+                Triangle = ReadByte(pressure, "Triangle"),
+                Circle = ReadByte(pressure, "Circle"),
+                Cross = ReadByte(pressure, "Cross"),
+                Square = ReadByte(pressure, "Square")
+            };
+        }
+
         if (TryGetProperty(element, "RumbleSettings", out JsonElement rumble))
         {
             settings.RumbleSettings = ParseRumble(rumble);

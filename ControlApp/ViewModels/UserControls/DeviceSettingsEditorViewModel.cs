@@ -36,6 +36,9 @@ public partial class SettingsEditorViewModel : ObservableObject
     private SticksSettingsViewModel _sticksSettingsVM = new();
 
     [ObservableProperty]
+    private ButtonPressureSettingsViewModel _buttonPressureSettingsVM = new();
+
+    [ObservableProperty]
     private WirelessSettingsViewModel _wirelessSettingsVM = new();
 
     [ObservableProperty]
@@ -62,13 +65,18 @@ public partial class SettingsEditorViewModel : ObservableObject
         groupSettingsList.Add(LedsSettingsVM);
         groupSettingsList.Add(WirelessSettingsVM);
         groupSettingsList.Add(SticksSettingsVM);
+        groupSettingsList.Add(ButtonPressureSettingsVM);
         groupSettingsList.Add(GeneralRumbleSettingsVM);
         groupSettingsList.Add(OutRepSettingsVM);
         groupSettingsList.Add(LeftMotorRescaleSettingsVM);
         groupSettingsList.Add(AltRumbleSettingsVM);
         groupSettingsList.Add(CemuhookUdpSettingsVM);
         groupSettingsList.Add(MotionControlsSettingsVM);
-        PrimaryGroups = [HidModeVM, LedsSettingsVM, WirelessSettingsVM, SticksSettingsVM, GeneralRumbleSettingsVM];
+        PrimaryGroups =
+        [
+            HidModeVM, LedsSettingsVM, WirelessSettingsVM, SticksSettingsVM, ButtonPressureSettingsVM,
+            GeneralRumbleSettingsVM
+        ];
         AdvancedGroups = [OutRepSettingsVM, LeftMotorRescaleSettingsVM, AltRumbleSettingsVM];
         CemuhookGroups = [CemuhookUdpSettingsVM, MotionControlsSettingsVM];
 

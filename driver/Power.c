@@ -234,6 +234,7 @@ NTSTATUS DsHidMini_EvtDeviceD0Entry(
 	// cycle (see DSHM_ProcessHidInputReport).
 	// 
 	pDevCtx->InputReportDropLogged = FALSE;
+	pDevCtx->PressureFilterPressedMask = 0;
 
 	DsInputReportMetrics_D0Entry(pDevCtx);
 

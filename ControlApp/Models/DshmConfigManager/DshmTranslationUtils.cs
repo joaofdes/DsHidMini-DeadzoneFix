@@ -162,6 +162,8 @@ public class DshmManagerToDriverConversion
         ApplyStickSettings(appFormat.Sticks.RightStickData, driverFormat.ContextSettings.DeadZoneRight,
             driverFormat.ContextSettings.FlipAxis, left: false);
 
+        ApplyButtonPressureSettings(appFormat.ButtonPressure, driverFormat.ContextSettings.ButtonPressureThresholds);
+
         GeneralRumbleSettings x_RumbleGeneral = appFormat.GeneralRumble;
         DshmDeviceSettings.AllRumbleSettings dshmRumbleSettings = driverFormat.ContextSettings.RumbleSettings;
 
@@ -274,6 +276,8 @@ public class DshmManagerToDriverConversion
             appFormat.Sticks.LeftStickData, left: true);
         ReadStickSettings(driverFormat.ContextSettings.DeadZoneRight, driverFormat.ContextSettings.FlipAxis,
             appFormat.Sticks.RightStickData, left: false);
+
+        ReadButtonPressureSettings(driverFormat.ContextSettings.ButtonPressureThresholds, appFormat.ButtonPressure);
 
         DshmDeviceSettings.AllRumbleSettings rumble = driverFormat.ContextSettings.RumbleSettings;
         if (rumble.DisableLeft is { } disableLeft)
@@ -413,6 +417,7 @@ public class DshmManagerToDriverConversion
                || settings.DeadZoneLeft.PolarValue is not null
                || settings.DeadZoneRight.Apply is not null
                || settings.DeadZoneRight.PolarValue is not null
+               || settings.ButtonPressureThresholds.IsEnabled is not null
                || settings.RumbleSettings.DisableLeft is not null
                || settings.RumbleSettings.DisableRight is not null
                || settings.RumbleSettings.HeavyRescale.IsEnabled is not null
@@ -491,6 +496,44 @@ public class DshmManagerToDriverConversion
             dest.OnPeriodCycles = players[i].OnPortionMultiplier ?? dest.OnPeriodCycles;
         }
     }
+
+    private static void ApplyButtonPressureSettings(ButtonPressureSettings settings,
+        DshmDeviceSettings.ButtonPressureThresholdSettings thresholds)
+    {
+        thresholds.IsEnabled = settings.IsEnabled;
+        thresholds.Up = ToThreshold(settings.Up);
+        thresholds.Right = ToThreshold(settings.Right);
+        thresholds.Down = ToThreshold(settings.Down);
+        thresholds.Left = ToThreshold(settings.Left);
+        thresholds.L2 = ToThreshold(settings.L2);
+        thresholds.R2 = ToThreshold(settings.R2);
+        thresholds.L1 = ToThreshold(settings.L1);
+        thresholds.R1 = ToThreshold(settings.R1);
+        thresholds.Triangle = ToThreshold(settings.Triangle);
+        thresholds.Circle = ToThreshold(settings.Circle);
+        thresholds.Cross = ToThreshold(settings.Cross);
+        thresholds.Square = ToThreshold(settings.Square);
+    }
+
+    private static void ReadButtonPressureSettings(DshmDeviceSettings.ButtonPressureThresholdSettings thresholds,
+        ButtonPressureSettings settings)
+    {
+        settings.IsEnabled = thresholds.IsEnabled ?? settings.IsEnabled;
+        settings.Up = thresholds.Up ?? settings.Up;
+        settings.Right = thresholds.Right ?? settings.Right;
+        settings.Down = thresholds.Down ?? settings.Down;
+        settings.Left = thresholds.Left ?? settings.Left;
+        settings.L2 = thresholds.L2 ?? settings.L2;
+        settings.R2 = thresholds.R2 ?? settings.R2;
+        settings.L1 = thresholds.L1 ?? settings.L1;
+        settings.R1 = thresholds.R1 ?? settings.R1;
+        settings.Triangle = thresholds.Triangle ?? settings.Triangle;
+        settings.Circle = thresholds.Circle ?? settings.Circle;
+        settings.Cross = thresholds.Cross ?? settings.Cross;
+        settings.Square = thresholds.Square ?? settings.Square;
+    }
+
+    private static byte ToThreshold(int value) => (byte)Math.Clamp(value, byte.MinValue, byte.MaxValue);
 
     private static void ApplyStickSettings(SticksSettings.StickData stick,
         DshmDeviceSettings.DeadZoneSettings deadZone, DshmDeviceSettings.AxesFlipping axesFlipping, bool left)

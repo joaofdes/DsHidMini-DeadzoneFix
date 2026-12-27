@@ -34,5 +34,6 @@ void
 DSHM_ParseInputReport(
 	_In_ PDEVICE_CONTEXT DeviceContext,
 	_In_ DMF_CONTEXT_DsHidMini* ModuleContext,
+	_In_ PDS3_RAW_INPUT_REPORT RawReport,
 	_In_ PDS3_RAW_INPUT_REPORT Report
 );

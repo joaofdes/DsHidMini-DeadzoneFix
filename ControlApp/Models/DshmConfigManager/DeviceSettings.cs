@@ -53,6 +53,7 @@ public class DeviceSettings
     public LedsSettings LEDs { get; set; } = new();
     public WirelessSettings Wireless { get; set; } = new();
     public SticksSettings Sticks { get; set; } = new();
+    public ButtonPressureSettings ButtonPressure { get; set; } = new();
     public GeneralRumbleSettings GeneralRumble { get; set; } = new();
     public OutputReportSettings OutputReport { get; set; } = new();
     public LeftMotorRescalingSettings LeftMotorRescaling { get; set; } = new();
@@ -66,6 +67,7 @@ public class DeviceSettings
         LEDs.ResetToDefault();
         Wireless.ResetToDefault();
         Sticks.ResetToDefault();
+        ButtonPressure.ResetToDefault();
         GeneralRumble.ResetToDefault();
         OutputReport.ResetToDefault();
         LeftMotorRescaling.ResetToDefault();
@@ -80,6 +82,7 @@ public class DeviceSettings
         LedsSettings.CopySettings(destiny.LEDs, source.LEDs);
         WirelessSettings.CopySettings(destiny.Wireless, source.Wireless);
         SticksSettings.CopySettings(destiny.Sticks, source.Sticks);
+        ButtonPressureSettings.CopySettings(destiny.ButtonPressure, source.ButtonPressure);
         GeneralRumbleSettings.CopySettings(destiny.GeneralRumble, source.GeneralRumble);
         OutputReportSettings.CopySettings(destiny.OutputReport, source.OutputReport);
         LeftMotorRescalingSettings.CopySettings(destiny.LeftMotorRescaling, source.LeftMotorRescaling);
@@ -324,6 +327,74 @@ public class SticksSettings : DeviceSubSettings
             InvertXAxis = copySource.InvertXAxis;
             InvertYAxis = copySource.InvertYAxis;
         }
+    }
+}
+
+/// <summary>
+///     Minimum pressure (0-255) each button needs before the driver reports it as pressed.
+/// </summary>
+public class ButtonPressureSettings : DeviceSubSettings
+{
+    // Keep in sync with DS_BUTTON_PRESSURE_DEFAULT_* in the driver
+    public const int DefaultThreshold = 85;
+    public const int DefaultTriggerThreshold = 30;
+
+    public ButtonPressureSettings()
+    {
+        ResetToDefault();
+    }
+
+    public bool IsEnabled { get; set; }
+
+    public int Up { get; set; }
+    public int Right { get; set; }
+    public int Down { get; set; }
+    public int Left { get; set; }
+    public int L2 { get; set; }
+    public int R2 { get; set; }
+    public int L1 { get; set; }
+    public int R1 { get; set; }
+    public int Triangle { get; set; }
+    public int Circle { get; set; }
+    public int Cross { get; set; }
+    public int Square { get; set; }
+
+    public sealed override void ResetToDefault()
+    {
+        IsEnabled = false;
+        Up = DefaultThreshold;
+        Right = DefaultThreshold;
+        Down = DefaultThreshold;
+        Left = DefaultThreshold;
+        L2 = DefaultTriggerThreshold;
+        R2 = DefaultTriggerThreshold;
+        L1 = DefaultThreshold;
+        R1 = DefaultThreshold;
+        Triangle = DefaultThreshold;
+        Circle = DefaultThreshold;
+        Cross = DefaultThreshold;
+        Square = DefaultThreshold;
+    }
+
+    public override void CopyFrom(DeviceSettings source) => CopySettings(this, source.ButtonPressure);
+
+    public override void CopyTo(DeviceSettings destination) => CopySettings(destination.ButtonPressure, this);
+
+    public static void CopySettings(ButtonPressureSettings destiny, ButtonPressureSettings source)
+    {
+        destiny.IsEnabled = source.IsEnabled;
+        destiny.Up = source.Up;
+        destiny.Right = source.Right;
+        destiny.Down = source.Down;
+        destiny.Left = source.Left;
+        destiny.L2 = source.L2;
+        destiny.R2 = source.R2;
+        destiny.L1 = source.L1;
+        destiny.R1 = source.R1;
+        destiny.Triangle = source.Triangle;
+        destiny.Circle = source.Circle;
+        destiny.Cross = source.Cross;
+        destiny.Square = source.Square;
     }
 }
 

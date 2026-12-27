@@ -302,6 +302,7 @@ void
 DSHM_ParseInputReport(
 	_In_ const PDEVICE_CONTEXT DeviceContext,
 	_In_ DMF_CONTEXT_DsHidMini* ModuleDeviceContext,
+	_In_ const PDS3_RAW_INPUT_REPORT RawReport,
 	_In_ const PDS3_RAW_INPUT_REPORT Report
 )
 {
@@ -336,7 +337,8 @@ DSHM_ParseInputReport(
 				ResetEvent(DeviceContext->IPC.InputReportWaitHandle);
 
 				pHIDBuffer->SlotIndex = DeviceContext->SlotIndex;
-				RtlCopyMemory(&pHIDBuffer->InputReport, Report, sizeof(DS3_RAW_INPUT_REPORT));
+				// unfiltered, so ControlApp can show what the hardware sends
+				RtlCopyMemory(&pHIDBuffer->InputReport, RawReport, sizeof(DS3_RAW_INPUT_REPORT));
 
 				// even generation: snapshot is complete; wake every waiter
 				InterlockedIncrement(&pHIDBuffer->SequenceNumber);

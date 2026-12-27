@@ -132,6 +132,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\driver\Configuration.Json.h" />
+    <ClInclude Include="..\driver\DsPressureFilter.h" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="..\driver\DsHidMini.json">

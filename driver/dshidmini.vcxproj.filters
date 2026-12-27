@@ -54,6 +54,9 @@
     <ClInclude Include="DsHidMiniDrv.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="DsPressureFilter.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="DsIdentification.h">
       <Filter>Header Files</Filter>
     </ClInclude>

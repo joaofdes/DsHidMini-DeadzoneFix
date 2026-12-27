@@ -15,6 +15,7 @@
 #endif
 
 #include "DsSxsOutput.h"
+#include "DsPressureFilter.h"
 
 static int g_passed;
 static int g_failed;
@@ -188,6 +189,212 @@ TEST(Parse_DeviceOverlay_OverridesOnlyPresentFields)
     EXPECT(parsed.OutputRateControlPeriodMs == 150);
     EXPECT(parsed.ThumbSettings.DeadZoneLeft.Apply == TRUE);
     EXPECT(parsed.ThumbSettings.DeadZoneLeft.PolarValue == 12.0);
+    return 0;
+}
+
+TEST(Parse_ButtonPressure_DefaultsToDisabled)
+{
+    DS_DRIVER_CONFIGURATION parsed;
+
+    EXPECT_STATUS(ParseText("{}", FALSE, NULL, NULL, &parsed, NULL), STATUS_SUCCESS);
+    EXPECT(parsed.ButtonPressure.IsEnabled == FALSE);
+    EXPECT(parsed.ButtonPressure.Thresholds[0] == 85);
+    EXPECT(parsed.ButtonPressure.Thresholds[4] == 30);
+    EXPECT(parsed.ButtonPressure.Thresholds[5] == 30);
+    EXPECT(parsed.ButtonPressure.Thresholds[11] == 85);
+    return 0;
+}
+
+TEST(Parse_ButtonPressure_MapsNamesAndIgnoresInvalidValues)
+{
+    const CHAR* json =
+        "{\"Global\":{\"HidDeviceMode\":\"XInput\",\"XInput\":{\"ButtonPressureThresholds\":{"
+        "\"IsEnabled\":true,\"Up\":1,\"Right\":2,\"Down\":3,\"Left\":4,\"L2\":5,\"R2\":6,"
+        "\"L1\":7,\"R1\":8,\"Triangle\":9,\"Circle\":10,\"Cross\":300,\"Square\":\"x\"}}}}";
+    DS_DRIVER_CONFIGURATION parsed;
+
+    EXPECT_STATUS(ParseText(json, FALSE, NULL, NULL, &parsed, NULL), STATUS_SUCCESS);
+    EXPECT(parsed.ButtonPressure.IsEnabled == TRUE);
+    for (UCHAR i = 0; i < 10; i++)
+    {
+        EXPECT(parsed.ButtonPressure.Thresholds[i] == i + 1);
+    }
+    EXPECT(parsed.ButtonPressure.Thresholds[10] == 85);
+    EXPECT(parsed.ButtonPressure.Thresholds[11] == 85);
+    return 0;
+}
+
+static void
+MakePressureReport(
+    _Out_ PDS3_RAW_INPUT_REPORT Report,
+    _In_ UCHAR Value
+)
+{
+    memset(Report, 0, sizeof(*Report));
+    Report->Buttons.lButtons = 0x1FFFF;
+    memset(Report->Pressure.bValues, Value, sizeof(Report->Pressure.bValues));
+}
+
+static void
+MakePressureSettings(
+    _Out_ PDS_BUTTON_PRESSURE_SETTINGS Settings,
+    _In_ UCHAR Threshold
+)
+{
+    Settings->IsEnabled = TRUE;
+    memset(Settings->Thresholds, Threshold, sizeof(Settings->Thresholds));
+}
+
+TEST(Pressure_Disabled_LeavesReportUntouched)
+{
+    DS_BUTTON_PRESSURE_SETTINGS settings;
+    DS3_RAW_INPUT_REPORT report, expected;
+    USHORT pressed = 0xFFF;
+
+    MakePressureSettings(&settings, 85);
+    settings.IsEnabled = FALSE;
+    MakePressureReport(&report, 17);
+    expected = report;
+
+    DsPressure_FilterReport(&settings, &report, &pressed);
+    EXPECT(memcmp(&report, &expected, sizeof(report)) == 0);
+    EXPECT(pressed == 0);
+    return 0;
+}
+
+TEST(Pressure_RestingNoise_ReleasesValueAndDigitalBit)
+{
+    DS_BUTTON_PRESSURE_SETTINGS settings;
+    DS3_RAW_INPUT_REPORT report;
+    USHORT pressed = 0;
+
+    MakePressureSettings(&settings, 85);
+    MakePressureReport(&report, 60);
+
+    DsPressure_FilterReport(&settings, &report, &pressed);
+    for (int i = 0; i < DS_PRESSURE_BUTTON_COUNT; i++)
+    {
+        EXPECT(report.Pressure.bValues[i] == 0);
+    }
+    // Select, L3, R3, Start and PS have no pressure sensor and must survive
+    EXPECT(report.Buttons.lButtons == 0x1000F);
+    EXPECT(pressed == 0);
+    return 0;
+}
+
+TEST(Pressure_FirmPress_StaysPressed)
+{
+    DS_BUTTON_PRESSURE_SETTINGS settings;
+    DS3_RAW_INPUT_REPORT report;
+    USHORT pressed = 0;
+
+    MakePressureSettings(&settings, 85);
+    MakePressureReport(&report, 255);
+    DsPressure_FilterReport(&settings, &report, &pressed);
+    EXPECT(report.Buttons.lButtons == 0x1FFFF);
+    EXPECT(report.Pressure.Values.Cross == 255);
+    EXPECT(pressed == 0xFFF);
+
+    MakePressureReport(&report, 85);
+    pressed = 0;
+    DsPressure_FilterReport(&settings, &report, &pressed);
+    EXPECT(report.Buttons.lButtons == 0x1FFFF);
+    EXPECT(report.Pressure.Values.Cross != 0);
+    return 0;
+}
+
+TEST(Pressure_EachButton_UsesItsOwnThresholdAndBit)
+{
+    DS_BUTTON_PRESSURE_SETTINGS settings;
+    DS3_RAW_INPUT_REPORT report;
+
+    for (int i = 0; i < DS_PRESSURE_BUTTON_COUNT; i++)
+    {
+        USHORT pressed = 0;
+        ULONG expected = 0x1FFFF & ~(1UL << (4 + i));
+
+        MakePressureSettings(&settings, 0);
+        settings.Thresholds[i] = 200;
+        MakePressureReport(&report, 60);
+        DsPressure_FilterReport(&settings, &report, &pressed);
+        EXPECT(report.Buttons.lButtons == expected);
+        EXPECT(report.Pressure.bValues[i] == 0);
+        EXPECT(report.Pressure.bValues[(i + 1) % DS_PRESSURE_BUTTON_COUNT] == 60);
+    }
+
+    MakePressureSettings(&settings, 0);
+    settings.Thresholds[10] = 200;
+    MakePressureReport(&report, 60);
+    {
+        USHORT pressed = 0;
+        DsPressure_FilterReport(&settings, &report, &pressed);
+    }
+    EXPECT(report.Buttons.Individual.Cross == 0);
+    EXPECT(report.Buttons.Individual.Circle == 1);
+    EXPECT(report.Pressure.Values.Cross == 0);
+    return 0;
+}
+
+TEST(Pressure_AboveThreshold_StretchesToFullRange)
+{
+    EXPECT(DsPressure_ApplyThreshold(84, 85, FALSE) == 0);
+    EXPECT(DsPressure_ApplyThreshold(85, 85, FALSE) == 1);
+    EXPECT(DsPressure_ApplyThreshold(170, 85, FALSE) == 128);
+    EXPECT(DsPressure_ApplyThreshold(255, 85, FALSE) == 255);
+    return 0;
+}
+
+TEST(Pressure_ReleaseGap_HoldsWobblingPress)
+{
+    // Not pressed yet: the gap must not lower the point where a press starts
+    EXPECT(DsPressure_ApplyThreshold(80, 85, FALSE) == 0);
+    // Already pressed: held down to 75, released below
+    EXPECT(DsPressure_ApplyThreshold(80, 85, TRUE) == 1);
+    EXPECT(DsPressure_ApplyThreshold(75, 85, TRUE) == 1);
+    EXPECT(DsPressure_ApplyThreshold(74, 85, TRUE) == 0);
+    // Highest reading seen while just holding a worn controller
+    EXPECT(DsPressure_ApplyThreshold(60, 85, TRUE) == 0);
+    return 0;
+}
+
+TEST(Pressure_AllInputs_AreMonotonicAndAlwaysReleaseAtZero)
+{
+    for (int threshold = 1; threshold <= 255; threshold++)
+    {
+        for (int held = 0; held <= 1; held++)
+        {
+            UCHAR previous = 0;
+
+            EXPECT(DsPressure_ApplyThreshold(0, (UCHAR)threshold, (BOOLEAN)held) == 0);
+            for (int value = 0; value <= 255; value++)
+            {
+                UCHAR result = DsPressure_ApplyThreshold((UCHAR)value, (UCHAR)threshold, (BOOLEAN)held);
+                EXPECT(result >= previous);
+                EXPECT(value < threshold || result != 0);
+                previous = result;
+            }
+            EXPECT(previous == 255);
+        }
+    }
+    return 0;
+}
+
+TEST(Pressure_FilterReport_RemembersPressBetweenReports)
+{
+    DS_BUTTON_PRESSURE_SETTINGS settings;
+    DS3_RAW_INPUT_REPORT report;
+    USHORT pressed = 0;
+    const UCHAR readings[] = { 80, 90, 80, 86, 60, 80 };
+    const ULONG expected[] = { 0, 1, 1, 1, 0, 0 };
+
+    MakePressureSettings(&settings, 85);
+    for (int i = 0; i < (int)ARRAYSIZE(readings); i++)
+    {
+        MakePressureReport(&report, readings[i]);
+        DsPressure_FilterReport(&settings, &report, &pressed);
+        EXPECT(report.Buttons.Individual.Cross == expected[i]);
+        EXPECT((report.Pressure.Values.Cross != 0) == (expected[i] != 0));
+    }
     return 0;
 }
 
@@ -1294,6 +1501,16 @@ int main(void)
     RUN(Parse_CanonicalSample_LoadsGlobalAndDeviceOverlay);
     RUN(Parse_Defaults_WhenDocumentIsEmptyObject);
     RUN(Parse_DeviceOverlay_OverridesOnlyPresentFields);
+    RUN(Parse_ButtonPressure_DefaultsToDisabled);
+    RUN(Parse_ButtonPressure_MapsNamesAndIgnoresInvalidValues);
+    RUN(Pressure_Disabled_LeavesReportUntouched);
+    RUN(Pressure_RestingNoise_ReleasesValueAndDigitalBit);
+    RUN(Pressure_FirmPress_StaysPressed);
+    RUN(Pressure_EachButton_UsesItsOwnThresholdAndBit);
+    RUN(Pressure_AboveThreshold_StretchesToFullRange);
+    RUN(Pressure_ReleaseGap_HoldsWobblingPress);
+    RUN(Pressure_AllInputs_AreMonotonicAndAlwaysReleaseAtZero);
+    RUN(Pressure_FilterReport_RemembersPressBetweenReports);
     RUN(Parse_HotReload_PreservesImmutableFields);
     RUN(Parse_HotReload_RemovedKeysRevertToDefaults);
     RUN(Parse_UnknownHidMode_KeepsDefault);

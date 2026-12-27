@@ -283,6 +283,12 @@ typedef struct _DEVICE_CONTEXT
 	BOOLEAN InputReportDropLogged;
 
 	//
+	// Buttons that passed their pressure threshold in the previous input
+	// report, see DsPressureFilter.h
+	// 
+	USHORT PressureFilterPressedMask;
+
+	//
 	// Timer used to defer a HID-mode mismatch restart off the D0Entry
 	// path when DMF_DsHidMini_Open detects that the HID mode loaded from
 	// configuration differs from the mode already exposed via
